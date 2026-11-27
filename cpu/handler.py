@@ -4,7 +4,7 @@ The image carries the tools (Node with the worker's packages, headless Chrome, f
 own code comes with every job, so this public image holds no product code and a new worker version needs no new image.
 
 Job input:
-  kind      "drain" (default) or "probe" (checks the tools, calls nobody)
+  kind      "drain" (default), "probe" (checks the tools, calls nobody) or "replay" (below)
   scripts   {"index.mjs": "...", "crawl.mjs": "...", ...}: the worker's files, written next to its packages
   package   the worker's package.json; when its packages differ from the image's, the job installs them first
   deadline  seconds after which the worker takes no new task (default 2400); a task it already has runs to its end
@@ -13,8 +13,13 @@ A drain job runs the worker once: it asks Imba for tasks until none is left, doe
 stops. Imba's address and the worker's secret come from the endpoint's environment (DAYONER_URL, WORKER_SECRET);
 a job never carries them.
 
+kind "replay": a past render task ({"task": {"kind": "render", "input": {...}}}, plus scripts) rendered here and
+reported to nobody, to try a new image on a real edit. Output: the render's numbers and "sheet", a JPEG contact sheet of
+six frames (base64), so the result can be looked at.
+
 Output: {"tasks": [{"id", "kind", "ok", "sec"}], "exit", "totalSec"}, the probe's findings, or {"error": "..."}.
 """
+import base64
 import json
 import os
 import re
@@ -123,12 +128,49 @@ def drain(job):
     return {"tasks": tasks, "exit": code, "installed": installed, "totalSec": round(time.time() - t0, 1)}
 
 
+def replay(job):
+    inp = job.get("input") or {}
+    t0 = time.time()
+    task = inp.get("task")
+    if not isinstance(task, dict) or task.get("kind") != "render":
+        return {"error": "replay takes one render task"}
+    try:
+        write_scripts(inp.get("scripts"))
+        ensure_packages(inp.get("package"))
+    except (ValueError, OSError, subprocess.SubprocessError) as err:
+        return {"error": str(err)[:300]}
+    with open("/tmp/replay-task.json", "w") as f:
+        json.dump(task, f)
+    for path in (SUMMARY, "/tmp/replay.mp4", "/tmp/replay-sheet.jpg"):
+        if os.path.exists(path):
+            os.remove(path)
+    env = {**os.environ, "WORKER_REPLAY": "/tmp/replay-task.json", "WORKER_REPLAY_OUT": "/tmp/replay.mp4", "WORKER_SUMMARY": SUMMARY}
+    env.setdefault("PRODUCER_MAX_WORKERS", "3")
+    p = subprocess.run(["node", "index.mjs"], cwd=APP, env=env, capture_output=True, text=True, timeout=3600)
+    out = {}
+    try:
+        with open(SUMMARY) as f:
+            out = json.load(f).get("replay", {})
+    except (OSError, ValueError):
+        pass
+    sheet = None
+    if os.path.exists("/tmp/replay.mp4"):
+        dur = out.get("durationSec") or 6
+        quiet(["ffmpeg", "-y", "-loglevel", "error", "-i", "/tmp/replay.mp4", "-vf", f"fps=6/{max(1, float(dur)):.2f},scale=180:-2,tile=6x1", "-frames:v", "1", "/tmp/replay-sheet.jpg"], 120)
+        if os.path.exists("/tmp/replay-sheet.jpg"):
+            with open("/tmp/replay-sheet.jpg", "rb") as f:
+                sheet = base64.b64encode(f.read()).decode()
+    return {**out, "exit": p.returncode, "log": (p.stdout + p.stderr)[-3000:], "sheet": sheet, "totalSec": round(time.time() - t0, 1)}
+
+
 def handler(job):
     kind = (job.get("input") or {}).get("kind", "drain")
     if kind == "probe":
         return probe(job)
     if kind == "drain":
         return drain(job)
+    if kind == "replay":
+        return replay(job)
     return {"error": f"unknown kind: {str(kind)[:40]}"}
 
 
