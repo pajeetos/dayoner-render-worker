@@ -1,0 +1,21 @@
+name: smoke cpu worker image
+
+# Runs the CPU image once with RunPod's local test mode: the probe job, nothing sent anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: image tag (cpu-<sha> or cpu-latest)
+        default: cpu-latest
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        run: |
+          docker run --rm ghcr.io/${{ github.repository_owner }}/dayoner-render-worker:${{ inputs.tag }} \
+            /opt/handler/bin/python -u /app/handler.py --test_input '{"input": {"kind": "probe"}}'
+      - name: start as RunPod starts it
+        run: |
+          timeout 25 docker run --rm ghcr.io/${{ github.repository_owner }}/dayoner-render-worker:${{ inputs.tag }} || echo "exit $?"
