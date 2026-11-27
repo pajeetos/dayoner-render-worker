@@ -30,10 +30,11 @@ RUN python3 -m venv /opt/handler \
 # libraries it needs.
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN apt-get update \
- && npm ci --omit=dev --no-audit --no-fund \
+RUN apt-get update && apt-get install -y --no-install-recommends unzip xz-utils \
+ && PUPPETEER_SKIP_DOWNLOAD=1 npm ci --omit=dev --no-audit --no-fund \
  && npx puppeteer browsers install chrome --install-deps \
  && npx puppeteer browsers install chrome-headless-shell --install-deps \
+ && ls /root/.cache/puppeteer/chrome/*/chrome-linux64/chrome /root/.cache/puppeteer/chrome-headless-shell/*/chrome-headless-shell-linux64/chrome-headless-shell \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 
 COPY models ./models
