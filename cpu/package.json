@@ -1,0 +1,13 @@
+{
+  "name": "dayoner-render-worker",
+  "private": true,
+  "type": "module",
+  "description": "Transcription, video renders and funnel teardowns for Imba, on our own server.",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node index.mjs" },
+  "dependencies": {
+    "@hyperframes/producer": "0.8.200",
+    "@vercel/blob": "2.8.2",
+    "puppeteer": "25.16.0"
+  }
+}
