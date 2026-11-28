@@ -13,6 +13,8 @@ A drain job runs the worker once: it asks Imba for tasks until none is left, doe
 stops. Imba's address and the worker's secret come from the endpoint's environment (DAYONER_URL, WORKER_SECRET);
 a job never carries them.
 
+kind "run": one of the job's scripts run once, its last printed JSON line returned (checks of the image).
+
 kind "replay": a past render task ({"task": {"kind": "render", "input": {...}}}, plus scripts) rendered here and
 reported to nobody, to try a new image on a real edit. Output: the render's numbers and "sheet", a JPEG contact sheet of
 six frames (base64), so the result can be looked at.
@@ -163,6 +165,31 @@ def replay(job):
     return {**out, "exit": p.returncode, "log": (p.stdout + p.stderr)[-3000:], "sheet": sheet, "totalSec": round(time.time() - t0, 1)}
 
 
+def run_script(job):
+    """kind "run": one of the job's own scripts, run once (a check of the image, e.g. a world3d render with a test
+    plan); it prints one JSON line last, which is the output. Reports to nobody."""
+    inp = job.get("input") or {}
+    t0 = time.time()
+    entry = inp.get("entry")
+    try:
+        write_scripts(inp.get("scripts"))
+        ensure_packages(inp.get("package"))
+        if not isinstance(entry, str) or entry not in inp.get("scripts", {}):
+            raise ValueError("entry must be one of the scripts")
+    except (ValueError, OSError, subprocess.SubprocessError) as err:
+        return {"error": str(err)[:300]}
+    env = {**os.environ, "RUN_INPUT": json.dumps(inp.get("args") or {})}
+    p = subprocess.run(["node", entry], cwd=APP, env=env, capture_output=True, text=True, timeout=3000)
+    out = {}
+    for line in reversed((p.stdout or "").strip().splitlines()):
+        try:
+            out = json.loads(line)
+            break
+        except ValueError:
+            continue
+    return {"result": out, "exit": p.returncode, "log": (p.stdout + p.stderr)[-3000:], "totalSec": round(time.time() - t0, 1)}
+
+
 def handler(job):
     kind = (job.get("input") or {}).get("kind", "drain")
     if kind == "probe":
@@ -171,6 +198,8 @@ def handler(job):
         return drain(job)
     if kind == "replay":
         return replay(job)
+    if kind == "run":
+        return run_script(job)
     return {"error": f"unknown kind: {str(kind)[:40]}"}
 
 

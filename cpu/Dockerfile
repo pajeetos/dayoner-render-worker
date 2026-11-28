@@ -37,6 +37,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip xz-utils 
  && ls /root/.cache/puppeteer/chrome/*/chrome-linux64/chrome /root/.cache/puppeteer/chrome-headless-shell/*/chrome-headless-shell-linux64/chrome-headless-shell \
  && rm -rf /var/lib/apt/lists/* /root/.npm
 
+# world3d ("2000s game" 3D videos): three.js and the engine's free assets (Rocketbox people, MIT; Kenney and Poly Haven,
+# CC0; licences in /opt/world3d/licenses). The engine's own code comes with each job (world3d-pack.mjs).
+RUN mkdir -p /opt/world3d \
+ && curl -fsSL https://github.com/pajeetos/dayoner-render-worker/releases/download/world3d-assets-v1/world3d-assets.tar.gz | tar xz -C /opt/world3d \
+ && ls /opt/world3d/assets/people/*.glb /opt/world3d/vendor/three/build/three.module.js
+ENV W3D_HOME=/opt/world3d
+
 COPY models ./models
 COPY handler.py ./
 
