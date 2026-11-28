@@ -178,7 +178,10 @@ def run_script(job):
             raise ValueError("entry must be one of the scripts")
     except (ValueError, OSError, subprocess.SubprocessError) as err:
         return {"error": str(err)[:300]}
-    env = {**os.environ, "RUN_INPUT": json.dumps(inp.get("args") or {})}
+    # the arguments go in a file: an environment variable has a size limit (E2BIG)
+    with open("/tmp/run-input.json", "w") as f:
+        json.dump(inp.get("args") or {}, f)
+    env = {**os.environ, "RUN_INPUT_FILE": "/tmp/run-input.json"}
     p = subprocess.run(["node", entry], cwd=APP, env=env, capture_output=True, text=True, timeout=3000)
     out = {}
     for line in reversed((p.stdout or "").strip().splitlines()):
