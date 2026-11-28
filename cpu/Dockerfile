@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 # The same ffmpeg (6.1), Python (3.12) and fonts as our own render server, so a video looks the same wherever it renders.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ffmpeg python3 python3-venv ca-certificates curl fonts-dejavu-core fonts-dejavu-mono \
+      ffmpeg python3 python3-venv ca-certificates curl fonts-dejavu-core fonts-dejavu-mono aubio-tools \
  && rm -rf /var/lib/apt/lists/*
 
 # Node 22 (Ubuntu ships 18).
@@ -39,8 +39,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip xz-utils 
 
 # world3d ("2000s game" 3D videos): three.js and the engine's free assets (Rocketbox people, MIT; Kenney and Poly Haven,
 # CC0; licences in /opt/world3d/licenses). The engine's own code comes with each job (world3d-pack.mjs).
+# v2 (28.11): 17 people (kids, older people, a boss, a courier); aubio-tools above finds the music's beats for the cuts.
 RUN mkdir -p /opt/world3d \
- && curl -fsSL https://github.com/pajeetos/dayoner-render-worker/releases/download/world3d-assets-v1/world3d-assets.tar.gz | tar xz -C /opt/world3d \
+ && curl -fsSL https://github.com/pajeetos/dayoner-render-worker/releases/download/world3d-assets-v2/world3d-assets.tar.gz | tar xz -C /opt/world3d \
  && ls /opt/world3d/assets/people/*.glb /opt/world3d/vendor/three/build/three.module.js
 ENV W3D_HOME=/opt/world3d
 
